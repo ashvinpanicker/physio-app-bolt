@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Exercise, Routine } from '../types/types';
-import { Plus, X, ChevronUp, ChevronDown, Brain } from 'lucide-react';
+import { Plus, X, ChevronUp, ChevronDown, Brain, RefreshCw } from 'lucide-react';
 import ExerciseCard from './ExerciseCard';
 import ExerciseForm from './ExerciseForm';
 import ExerciseRecommendationService from '../services/exerciseRecommendationService';
+import OpenAIService from '../services/openAIService';
 
 interface RoutineFormProps {
   routine?: Routine;
@@ -19,9 +20,36 @@ const RoutineForm: React.FC<RoutineFormProps> = ({ routine, onSave, onCancel }) 
   const [nameError, setNameError] = useState<string | undefined>(undefined);
   const [showRecommendations, setShowRecommendations] = useState(false);
   const [selectedInjuryType, setSelectedInjuryType] = useState<string>('');
+  const [recommendations, setRecommendations] = useState<Exercise[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   
   const recommendationService = ExerciseRecommendationService.getInstance();
+  const openAIService = OpenAIService.getInstance();
   const injuryTypes = recommendationService.getSupportedInjuryTypes();
+
+  useEffect(() => {
+    if (selectedInjuryType) {
+      setRecommendations(recommendationService.getRecommendations(selectedInjuryType));
+    }
+  }, [selectedInjuryType]);
+
+  const handleGenerateNewRecommendations = async () => {
+    if (!selectedInjuryType) return;
+    
+    setIsGenerating(true);
+    setError(null);
+    
+    try {
+      const newRecommendations = await openAIService.generateExerciseRecommendations(selectedInjuryType);
+      setRecommendations(newRecommendations);
+    } catch (err) {
+      setError('Failed to generate new recommendations. Please try again.');
+      console.error('Error generating recommendations:', err);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const handleAddExercise = () => {
     setCurrentExercise(undefined);
@@ -63,15 +91,6 @@ const RoutineForm: React.FC<RoutineFormProps> = ({ routine, onSave, onCancel }) 
     setExercises(newExercises);
   };
 
-  const handleAddRecommendedExercises = () => {
-    if (!selectedInjuryType) return;
-    
-    const recommendations = recommendationService.getRecommendations(selectedInjuryType);
-    setExercises([...exercises, ...recommendations]);
-    setShowRecommendations(false);
-    setSelectedInjuryType('');
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -94,6 +113,18 @@ const RoutineForm: React.FC<RoutineFormProps> = ({ routine, onSave, onCancel }) 
     };
     
     onSave(newRoutine);
+    setShowRecommendations(false);
+    setSelectedInjuryType('');
+    setRecommendations([]);
+  };
+
+  const handleAddRecommendedExercises = () => {
+    if (!selectedInjuryType) return;
+    
+    setExercises([...exercises, ...recommendations]);
+    setShowRecommendations(false);
+    setSelectedInjuryType('');
+    setRecommendations([]);
   };
 
   return (
@@ -120,9 +151,24 @@ const RoutineForm: React.FC<RoutineFormProps> = ({ routine, onSave, onCancel }) 
           </div>
           
           <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Injury Area
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium text-gray-700">
+                Select Injury Area
+              </label>
+              <button
+                onClick={handleGenerateNewRecommendations}
+                disabled={!selectedInjuryType || isGenerating}
+                className={`flex items-center text-sm ${
+                  selectedInjuryType && !isGenerating
+                    ? 'text-purple-600 hover:text-purple-800' 
+                    : 'text-gray-400 cursor-not-allowed'
+                }`}
+                aria-label="Generate new recommendations"
+              >
+                <RefreshCw size={16} className={`mr-1 ${isGenerating ? 'animate-spin' : ''}`} />
+                New Suggestions
+              </button>
+            </div>
             <select
               value={selectedInjuryType}
               onChange={(e) => setSelectedInjuryType(e.target.value)}
@@ -135,11 +181,17 @@ const RoutineForm: React.FC<RoutineFormProps> = ({ routine, onSave, onCancel }) 
             </select>
           </div>
           
+          {error && (
+            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-sm text-red-700">{error}</p>
+            </div>
+          )}
+          
           {selectedInjuryType && (
             <div className="space-y-4">
               <h3 className="font-medium text-gray-700">Recommended Exercises:</h3>
               <div className="space-y-2">
-                {recommendationService.getRecommendations(selectedInjuryType).map(exercise => (
+                {recommendations.map(exercise => (
                   <ExerciseCard
                     key={exercise.id}
                     exercise={exercise}
@@ -150,16 +202,10 @@ const RoutineForm: React.FC<RoutineFormProps> = ({ routine, onSave, onCancel }) 
               
               <div className="flex justify-end space-x-3">
                 <button
-                  onClick={() => setShowRecommendations(false)}
+                  onClick={handleAddRecommendedExercises}
                   className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
                 >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleAddRecommendedExercises}
-                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
-                >
-                  Add Exercises
+                  Add Selected Exercises
                 </button>
               </div>
             </div>

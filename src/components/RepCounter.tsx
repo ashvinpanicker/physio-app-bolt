@@ -89,7 +89,7 @@ const RepCounter: React.FC<RepCounterProps> = ({
         )}
         
         {/* Rep count display */}
-        <div className="text-5xl font-bold text-gray-800">
+        <div className="text-5xl font-bold text-gray-800 relative z-10">
           {count}
           {targetReps && (
             <span className="text-2xl text-gray-500">/{targetReps}</span>
@@ -100,36 +100,48 @@ const RepCounter: React.FC<RepCounterProps> = ({
       <div className="flex space-x-3">
         <button 
           onClick={decrement}
-          className="flex items-center justify-center w-12 h-12 rounded-full bg-red-500 text-white hover:bg-red-600 transition-colors"
+          className="group flex items-center justify-center w-12 h-12 rounded-full bg-red-500 text-white hover:bg-red-600 transition-colors relative"
           aria-label="Decrease repetition count"
         >
           <Minus size={20} />
+          <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+            Decrease Reps
+          </span>
         </button>
         
         <button 
           onClick={increment}
-          className={`flex items-center justify-center w-16 h-16 rounded-full text-white transition-colors ${
+          className={`group flex items-center justify-center w-16 h-16 rounded-full text-white transition-colors relative ${
             isComplete ? 'bg-green-500 hover:bg-green-600' : 'bg-blue-500 hover:bg-blue-600'
           }`}
           aria-label="Increase repetition count"
         >
           <Plus size={24} />
+          <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+            Increase Reps
+          </span>
         </button>
         
         <button 
           onClick={reset}
-          className="flex items-center justify-center w-12 h-12 rounded-full bg-yellow-500 text-white hover:bg-yellow-600 transition-colors"
+          className="group flex items-center justify-center w-12 h-12 rounded-full bg-yellow-500 text-white hover:bg-yellow-600 transition-colors relative"
           aria-label="Reset repetition count"
         >
           <RotateCcw size={20} />
+          <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+            Reset Count
+          </span>
         </button>
 
         <button 
           onClick={handleSkip}
-          className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-500 text-white hover:bg-gray-600 transition-colors"
+          className="group flex items-center justify-center w-12 h-12 rounded-full bg-gray-500 text-white hover:bg-gray-600 transition-colors relative"
           aria-label="Skip exercise"
         >
           <X size={20} />
+          <span className="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-800 text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+            Skip Exercise
+          </span>
         </button>
       </div>
     </div>

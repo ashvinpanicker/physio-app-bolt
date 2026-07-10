@@ -1,118 +1,156 @@
 class SpeechService {
   private static instance: SpeechService;
-  private synthesis: SpeechSynthesis | null = null;
-  private voice: SpeechSynthesisVoice | null = null;
-  private volume = 1;
-  private rate = 1;
-  private pitch = 1;
-  private enabled = true;
+  private synthesis!: SpeechSynthesis;
+  private voices: SpeechSynthesisVoice[] = [];
+  private isAvailable: boolean = false;
+  private preferredVoice: SpeechSynthesisVoice | null = null;
+  private settings = {
+    enabled: true,
+    volume: 1,
+    rate: 1,
+    pitch: 1
+  };
 
   private constructor() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       this.synthesis = window.speechSynthesis;
-      // Initialize voices immediately if available
-      this.setPreferredVoice();
-      // Also listen for voices changed event
-      this.synthesis.addEventListener('voiceschanged', () => {
-        this.setPreferredVoice();
+      this.isAvailable = true;
+      
+      // Load voices
+      this.loadVoices();
+      
+      // Handle voice loading
+      if (this.synthesis.onvoiceschanged !== undefined) {
+        this.synthesis.onvoiceschanged = this.loadVoices.bind(this);
+      }
+
+      // Log initial state
+      console.log('SpeechService initialized:', {
+        available: this.isAvailable,
+        voices: this.voices.length,
+        preferredVoice: this.preferredVoice?.name
       });
+    } else {
+      console.error('Speech synthesis not available in this browser');
     }
   }
 
-  static getInstance(): SpeechService {
+  public static getInstance(): SpeechService {
     if (!SpeechService.instance) {
       SpeechService.instance = new SpeechService();
     }
     return SpeechService.instance;
   }
 
-  private setPreferredVoice() {
-    if (!this.synthesis) return;
+  private loadVoices() {
+    if (!this.isAvailable) return;
     
-    const voices = this.synthesis.getVoices();
-    // Prefer English voices
-    this.voice = voices.find(voice => 
-      voice.lang.startsWith('en-')
-    ) || voices[0];
+    this.voices = this.synthesis.getVoices();
+    
+    // Try to find a preferred voice
+    if (!this.preferredVoice) {
+      // Prefer English voices
+      const englishVoice = this.voices.find(voice => 
+        voice.lang.startsWith('en-') && voice.localService
+      );
+      this.preferredVoice = englishVoice || this.voices[0];
+    }
   }
 
-  setVoiceSettings(settings: {
-    enabled: boolean;
-    volume: number;
-    rate: number;
-    pitch: number;
+  public getVoices(): SpeechSynthesisVoice[] {
+    return this.voices;
+  }
+
+  public getCurrentVoice(): SpeechSynthesisVoice | null {
+    return this.preferredVoice;
+  }
+
+  public setVoiceSettings(settings: {
+    enabled?: boolean;
+    volume?: number;
+    rate?: number;
+    pitch?: number;
     voice?: SpeechSynthesisVoice | null;
   }) {
-    this.enabled = settings.enabled;
-    this.volume = settings.volume || 1;
-    this.rate = settings.rate || 1;
-    this.pitch = settings.pitch || 1;
-    if (settings.voice) {
-      this.voice = settings.voice;
+    this.settings = { ...this.settings, ...settings };
+    if (settings.voice !== undefined) {
+      this.preferredVoice = settings.voice;
     }
   }
 
-  speak(text: string, priority: boolean = false) {
-    if (!this.synthesis || !this.enabled) return;
+  public isSpeechAvailable(): boolean {
+    return this.isAvailable;
+  }
 
-    // Cancel any ongoing speech if this is a priority message
-    if (priority) {
-      this.synthesis.cancel();
+  public speak(text: string, interrupt: boolean = false) {
+    if (!this.isAvailable || !this.settings.enabled) {
+      console.warn('Speech not available or disabled:', {
+        available: this.isAvailable,
+        enabled: this.settings.enabled
+      });
+      return;
     }
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    if (this.voice) {
-      utterance.voice = this.voice;
+    if (interrupt) {
+      this.stop();
     }
-    utterance.volume = this.volume;
-    utterance.rate = this.rate;
-    utterance.pitch = this.pitch;
 
-    this.synthesis.speak(utterance);
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      if (this.preferredVoice) {
+        utterance.voice = this.preferredVoice;
+      }
+      utterance.volume = this.settings.volume;
+      utterance.rate = this.settings.rate;
+      utterance.pitch = this.settings.pitch;
+
+      // Add event listeners for debugging
+      utterance.onstart = () => console.log('Speech started:', text);
+      utterance.onend = () => console.log('Speech ended:', text);
+      utterance.onerror = (event) => {
+        console.error('Speech synthesis error:', {
+          error: event.error,
+          text
+        });
+        this.isAvailable = false;
+      };
+
+      this.synthesis.speak(utterance);
+    } catch (error) {
+      console.error('Error creating speech utterance:', error);
+      this.isAvailable = false;
+    }
   }
 
-  announceExerciseStart(exerciseName: string, setNumber: number, totalSets: number) {
-    if (!this.enabled) return;
-    const message = `${exerciseName}. Set ${setNumber} of ${totalSets}`;
-    this.speak(message, true);
-  }
-
-  announceCountdown(number: number) {
-    if (!this.enabled || number > 5) return; // Only announce last 5 seconds
-    this.speak(number.toString());
-  }
-
-  announceRestPeriod(duration: number) {
-    if (!this.enabled) return;
-    this.speak(`Rest for ${duration} seconds`, true);
-  }
-
-  announceSetComplete() {
-    if (!this.enabled) return;
-    this.speak("Set complete", true);
-  }
-
-  announceNextSet() {
-    if (!this.enabled) return;
-    this.speak("Next set", true);
-  }
-
-  announceWorkoutComplete() {
-    if (!this.enabled) return;
-    this.speak("Workout complete", true);
-  }
-
-  stop() {
-    if (!this.synthesis) return;
+  public stop() {
+    if (!this.isAvailable) return;
     this.synthesis.cancel();
   }
 
-  getVoices(): SpeechSynthesisVoice[] {
-    return this.synthesis ? this.synthesis.getVoices() : [];
+  public announceExerciseStart(exerciseName: string, setNumber: number, totalSets: number) {
+    this.speak(`Starting ${exerciseName}. Set ${setNumber} of ${totalSets}.`, true);
   }
 
-  getCurrentVoice(): SpeechSynthesisVoice | null {
-    return this.voice;
+  public announceSetComplete() {
+    this.speak("Set complete!", true);
+  }
+
+  public announceRestPeriod(seconds: number) {
+    this.speak(`Rest for ${seconds} seconds.`, true);
+  }
+
+  public announceNextSet() {
+    this.speak("Starting next set.", true);
+  }
+
+  public announceWorkoutComplete() {
+    this.speak("Workout complete! Great job!", true);
+  }
+
+  public announceCountdown(seconds: number) {
+    if (seconds > 0) {
+      this.speak(seconds.toString(), true);
+    }
   }
 }
 

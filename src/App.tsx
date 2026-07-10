@@ -6,6 +6,7 @@ import Routines from './pages/Routines';
 import Workout from './pages/Workout';
 import History from './pages/History';
 import Settings from './pages/Settings';
+import AudioDiagnostics from './components/AudioDiagnostics';
 
 function App() {
   return (
@@ -20,6 +21,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/\" replace />} />
           </Routes>
+          <AudioDiagnostics />
         </div>
       </Router>
     </AppProvider>

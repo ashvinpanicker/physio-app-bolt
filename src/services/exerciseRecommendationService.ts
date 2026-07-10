@@ -177,6 +177,30 @@ class ExerciseRecommendationService {
     }));
   }
 
+  shuffleRecommendations(injuryType: string): Exercise[] {
+    const area = injuryAreas.find(a => 
+      a.name.toLowerCase() === injuryType.toLowerCase()
+    );
+    
+    if (!area) {
+      return [];
+    }
+
+    // Create a copy of the exercises array
+    const exercises = [...area.exercises];
+    
+    // Fisher-Yates shuffle algorithm
+    for (let i = exercises.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [exercises[i], exercises[j]] = [exercises[j], exercises[i]];
+    }
+
+    return exercises.map(exercise => ({
+      ...exercise,
+      id: `${exercise.id}-${Date.now()}`
+    }));
+  }
+
   getSupportedInjuryTypes(): string[] {
     return injuryAreas.map(area => area.name);
   }

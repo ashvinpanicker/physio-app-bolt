@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Exercise } from '../types/types';
 import Timer from './Timer';
 import RepCounter from './RepCounter';
-import { ArrowLeft, ArrowRight, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle } from 'lucide-react';
 import SpeechService from '../services/speechService';
 
 interface WorkoutViewProps {
@@ -108,6 +108,7 @@ const WorkoutView: React.FC<WorkoutViewProps> = ({
                 <RepCounter 
                   targetReps={exercise.reps} 
                   onComplete={handleExerciseComplete}
+                  onSkip={handleSkip}
                 />
               )}
               
@@ -145,7 +146,7 @@ const WorkoutView: React.FC<WorkoutViewProps> = ({
             onClick={handleSkip}
             className="flex items-center px-4 py-2 border border-transparent rounded-md text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
           >
-            Skip
+            Skip Set
             <ArrowRight size={16} className="ml-1" />
           </button>
         </div>

@@ -1,19 +1,23 @@
 import React, { useEffect } from 'react';
 import useTimer from '../hooks/useTimer';
-import { Clock, Play, Pause, RotateCcw } from 'lucide-react';
+import { Clock, Play, Pause, RotateCcw, X } from 'lucide-react';
 import SpeechService from '../services/speechService';
 
 interface TimerProps {
   initialTime: number;
   onComplete?: () => void;
+  onSkip?: () => void;
   autoStart?: boolean;
+  announceProgress?: boolean;
   className?: string;
 }
 
 const Timer: React.FC<TimerProps> = ({ 
   initialTime, 
   onComplete, 
+  onSkip,
   autoStart = false,
+  announceProgress = false,
   className = ''
 }) => {
   const { time, isActive, isPaused, start, pause, resume, reset } = useTimer(initialTime);
@@ -31,11 +35,18 @@ const Timer: React.FC<TimerProps> = ({
       if (onComplete) {
         onComplete();
       }
-    } else if (isActive && !isPaused && time <= 5) {
+    } else if (isActive && !isPaused && time <= 5 && announceProgress) {
       // Announce countdown for last 5 seconds
       speechService.announceCountdown(time);
     }
-  }, [time, onComplete, isActive, isPaused]);
+  }, [time, onComplete, isActive, isPaused, announceProgress]);
+
+  const handleSkip = () => {
+    speechService.stop();
+    if (onSkip) {
+      onSkip();
+    }
+  };
 
   // Format time as MM:SS
   const formatTime = (seconds: number): string => {
@@ -80,7 +91,7 @@ const Timer: React.FC<TimerProps> = ({
         <Clock className="absolute top-4 left-1/2 transform -translate-x-1/2 text-gray-500" size={24} />
         
         {/* Time display */}
-        <div className={`text-4xl font-bold ${getColorClass()} absolute`}>
+        <div className={`text-4xl font-bold ${getColorClass()} relative z-10`}>
           {formatTime(time)}
         </div>
       </div>
@@ -118,6 +129,14 @@ const Timer: React.FC<TimerProps> = ({
           aria-label="Reset timer"
         >
           <RotateCcw size={20} />
+        </button>
+
+        <button 
+          onClick={handleSkip}
+          className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-500 text-white hover:bg-gray-600 transition-colors"
+          aria-label="Skip timer"
+        >
+          <X size={20} />
         </button>
       </div>
     </div>
